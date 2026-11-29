@@ -31,13 +31,13 @@
 .home-coins-chip{margin-left:auto;color:#4d5963;min-width:58px;justify-content:center}
 .home-coins-chip img{width:20px;height:20px;object-fit:contain}
 .home-bell{position:relative;width:28px;height:28px;border:0;background:#ffffffd9;border-radius:50%;display:grid;place-items:center}
-.home-bell img{width:22px;height:22px;object-fit:contain}.home-bell i{position:absolute;right:1px;top:1px;width:7px;height:7px;background:#f04438;border-radius:50%;border:1px solid white}
+.home-bell img{width:22px;height:22px;object-fit:contain}.home-bell i{display:none;position:absolute;right:1px;top:1px;width:8px;height:8px;background:#f04438;border-radius:50%;border:1px solid white}.home-bell[data-has-events="true"] i{display:block}
 .home-hidden-stats{display:none}
 .app.home-active>main{padding:0;position:relative;z-index:1}
 #homeView{padding:0;margin:0}
 .home-hero{width:100%;line-height:0}
-.home-hero img{display:block;width:100%;height:auto;object-fit:contain}
-.home-content{position:relative;margin-top:-30%;padding:0 7px 12px;display:flex;flex-direction:column;gap:8px}
+.home-hero{height:clamp(245px,72vw,330px);overflow:hidden}.home-hero img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 42%}
+.home-content{position:relative;margin-top:-88px;padding:0 7px 12px;display:flex;flex-direction:column;gap:8px}
 .home-status-card,.home-quest-card{border-radius:22px;background:#fffdf7f2;border:1px solid #e8e5d7;box-shadow:0 3px 0 #dce5d8;padding:9px 10px}
 .home-xp-row{display:flex;align-items:center;gap:7px;min-height:30px}
 .home-xp-level{height:29px;min-width:77px;padding:3px 8px;border-radius:18px;background:linear-gradient(90deg,#24c84d,#13a93d);color:white;display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
@@ -55,7 +55,7 @@
 .home-quest-card{padding:11px 12px 10px;background:#fffdf6f5}
 .home-quest-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:850;margin:0 2px 8px}
 .home-quest-title img{width:27px;height:27px;object-fit:contain}
-.home-feature-quest{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;border-radius:16px;padding:8px;background:#fff2df;color:#26352d;min-height:70px}
+.home-quest-art{width:66px;height:66px;flex:0 0 66px;object-fit:contain;border-radius:13px;background:#ffe4c5}.home-feature-quest{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;border-radius:16px;padding:8px;background:#fff2df;color:#26352d;min-height:70px}
 .home-brain{width:67px;height:61px;flex:none;border-radius:13px;background:#ffe4c5;display:grid;place-items:center;font-size:37px}
 .home-feature-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
 .home-feature-copy b{font-size:12px;font-weight:850}
@@ -705,11 +705,29 @@ function importCalendar(file){
  r.readAsText(file);
 }
 $('calendarBtn').onclick=()=>tab('calendar');$('todosBtn').onclick=()=>tab('todos');$('addTodoList').onclick=()=>todoListModal();$('gear').onclick=()=>tab('settings');$('addEvent').onclick=()=>eventModal();$('eventModeNearby').onclick=()=>{eventViewMode='nearby';renderCalendar()};$('eventModeRecent').onclick=()=>{eventViewMode='recent';renderCalendar()};$('prevMonth').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()-1);renderCalendar()};$('nextMonth').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()};$('exportCalendar').onclick=exportCalendar;$('importCalendar').onclick=()=>$('importFile').click();$('importFile').onchange=e=>{if(e.target.files[0])importCalendar(e.target.files[0]);e.target.value=''};$('editCategories').onclick=categoryEditor;
+function getTodayItems(){
+ const today=isoDate(new Date());
+ const events=(s.events||[]).filter(e=>eventOccursOnDate(e,today)).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const todos=[];
+ (s.todoLists||[]).filter(l=>l.date===today).forEach(l=>(l.items||[]).filter(i=>!i.done).forEach(i=>todos.push({title:i.title,listTitle:l.title})));
+ const quests=(s.tasks||[]).filter(t=>!t.done&&t.taskDate===today&&!t.sourceTodo).map(t=>({title:t.title}));
+ return {today,events,todos,quests};
+}
+function refreshBell(){const data=getTodayItems(),has=data.events.length+data.todos.length+data.quests.length>0;const b=$('homeBell');if(b){b.dataset.hasEvents=has?'true':'false';b.setAttribute('aria-label',has?'События и дела на сегодня':'На сегодня событий нет')}return data}
+function openTodayPanel(){
+ const d=refreshBell(),dateLabel=new Date(d.today+'T00:00:00').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+ const eventRows=d.events.map(e=>{const c=(s.eventCategories||[]).find(x=>x.id===e.category)||{emoji:'📌',name:'Событие'};return `<div class="flex items-start gap-3 rounded-xl p-3" style="background:var(--bg)"><span class="text-xl">${safeText(c.emoji||'📌')}</span><div class="flex-1 min-w-0"><b class="text-sm">${safeText(e.title)}</b><div class="text-xs muted mt-1">${safeText(c.name)}${e.time?' · '+safeText(e.time):''}${e.recurrence==='annual'?' · ежегодно':''}</div>${e.note?`<p class="text-xs muted mt-1">${safeText(e.note)}</p>`:''}</div></div>`}).join('');
+ const todoRows=d.todos.map(i=>`<div class="flex items-start gap-3 rounded-xl p-3" style="background:var(--bg)"><span class="text-xl">📋</span><div class="flex-1 min-w-0"><b class="text-sm">${safeText(i.title)}</b><div class="text-xs muted mt-1">${safeText(i.listTitle)}</div></div></div>`).join('');
+ const questRows=d.quests.map(q=>`<div class="flex items-start gap-3 rounded-xl p-3" style="background:var(--bg)"><span class="text-xl">🧩</span><div class="flex-1 min-w-0"><b class="text-sm">${safeText(q.title)}</b><div class="text-xs muted mt-1">Квест на сегодня</div></div></div>`).join('');
+ const empty=!eventRows&&!todoRows&&!questRows;
+ modal(`<div class="flex items-start justify-between gap-3"><div><h2 class="text-xl font-black">Сегодня у тебя</h2><p class="text-xs muted mt-1 capitalize">${safeText(dateLabel)}</p></div><span class="text-2xl">🔔</span></div>${empty?'<div class="text-center py-8"><div class="text-5xl">🌤️</div><b class="block mt-3">Пока всё спокойно!</b><p class="text-xs muted mt-1">На сегодня нет запланированных событий и дел.</p></div>':''}${eventRows?`<h3 class="font-black text-sm mt-5 mb-2">📅 События календаря</h3><div class="space-y-2">${eventRows}</div>`:''}${todoRows?`<h3 class="font-black text-sm mt-5 mb-2">📋 Дела на сегодня</h3><div class="space-y-2">${todoRows}</div>`:''}${questRows?`<h3 class="font-black text-sm mt-5 mb-2">🧩 Квесты на сегодня</h3><div class="space-y-2">${questRows}</div>`:''}<div class="grid grid-cols-2 gap-2 mt-5"><button id="todayCalendar" class="tag">Открыть календарь</button><button id="todayTodos" class="tag">Открыть список дел</button></div>`);
+ $('todayCalendar').onclick=()=>{close();tab('calendar')};$('todayTodos').onclick=()=>{close();tab('todos')};
+}
 function renderHome(){const done=s.tasks.filter(t=>t.done).length,active=s.tasks.filter(t=>!t.done);$('greeting').textContent='Готов к новым приключениям?';$('homeWelcome').textContent=s.profile.name?`С возвращением, ${s.profile.name}!`:'Добро пожаловать, герой!';$('homeLevel').textContent=$('level').textContent.replace(/[^0-9]/g,'')||'1';$('homeXp').textContent=s.xp||0;$('homeStreak').textContent=s.streak||0;$('homeXpBar').style.width=Math.max(0,Math.min(100,(s.xp||0)%100))+'%';$('homeQuestSummary').textContent=`Выполнено ${done} · Осталось ${active.length}`;$('homeQuestPreview').innerHTML=active.slice(0,3).map(q=>`<div class="flex items-center gap-2 text-xs rounded-xl p-2" style="background:var(--soft)"><span>🧩</span><span class="font-semibold flex-1">${safeText(q.title)}</span></div>`).join('')||'<p class="text-xs muted">Пока нет активных квестов. Фокси поможет начать!</p>';if(active[0]){let cat=QUEST_CATEGORIES.find(c=>c.id===(active[0].category==='personal'?'intellect':active[0].category))||QUEST_CATEGORIES.find(c=>c.id===categoryForArea(active[0].area))||QUEST_CATEGORIES[3];$('homeQuestTitle').textContent=active[0].title;$('homeQuestDesc').textContent=cat.slogan;$('homeQuestArt').src='./'+cat.image;$('homeQuestArt').alt=cat.name}else{$('homeQuestTitle').textContent='Начни новое приключение';$('homeQuestDesc').textContent='Фокси поможет выбрать первый квест';$('homeQuestArt').src='./assets/quest-curiosity.png';$('homeQuestArt').alt='Любознательность'}const line=$('mascotLine')?.textContent||'Я рядом. Давай сделаем сегодняшний день особенным!';$('homeFoxyLine').textContent=line}
-function render(){document.documentElement.dataset.theme=s.theme||'classic';status();tasks();shop();greeting();foxRender();renderTodos();renderHome();if(!$('progressView').classList.contains('hidden'))renderProgress();if(!$('calendarView').classList.contains('hidden'))renderCalendar()}
-function tab(t){$('app').classList.toggle('home-active',t==='home');['home','map','shop','progress','settings','calendar','todos','fox'].forEach(x=>$(x+'View').classList.toggle('hidden',x!==t));document.querySelectorAll('.tab').forEach(b=>{const active=b.dataset.tab===t;b.classList.toggle('active',active);const img=b.querySelector('.nav-icon');if(img){const key=img.dataset.icon;img.src=`./assets/${key}${active?'-active':''}.png`}});if(t==='home')renderHome();if(t==='settings'){fill();pushUi();}if(t==='shop')shop();if(t==='progress')renderProgress();if(t==='calendar')renderCalendar();if(t==='todos'){processScheduledQuests();renderTodos()}if(t==='fox')foxRender()}
+function render(){document.documentElement.dataset.theme=s.theme||'classic';status();tasks();shop();greeting();foxRender();renderTodos();renderHome();refreshBell();if(!$('progressView').classList.contains('hidden'))renderProgress();if(!$('calendarView').classList.contains('hidden'))renderCalendar()}
+function tab(t){$('app').classList.toggle('home-active',t==='home');['home','map','shop','progress','settings','calendar','todos','fox'].forEach(x=>$(x+'View').classList.toggle('hidden',x!==t));document.querySelectorAll('.tab').forEach(b=>{const active=b.dataset.tab===t;b.classList.toggle('active',active);const img=b.querySelector('.nav-icon');if(img){const key=img.dataset.icon;img.src=`./assets/${key}${active?'-active':''}.png`}});if(t==='home'){renderHome();refreshBell();}if(t==='settings'){fill();pushUi();}if(t==='shop')shop();if(t==='progress')renderProgress();if(t==='calendar')renderCalendar();if(t==='todos'){processScheduledQuests();renderTodos()}if(t==='fox')foxRender()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-$('homeFoxy').onclick=()=>$('openFoxChat').click();$('homeTalk').onclick=()=>$('openFoxChat').click();$('homeMood').onclick=()=>tab('fox');$('homeThemes').onclick=()=>tab('settings');$('homeGift').onclick=()=>tab('shop');$('homeBell').onclick=()=>tab('settings');document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>tab(b.dataset.goto));
+refreshBell();$('homeFoxy').onclick=()=>$('openFoxChat').click();$('homeTalk').onclick=()=>$('openFoxChat').click();$('homeMood').onclick=()=>tab('fox');$('homeThemes').onclick=()=>tab('settings');$('homeGift').onclick=()=>tab('shop');$('homeBell').onclick=openTodayPanel;document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>tab(b.dataset.goto));
 
 $('birth').onchange=()=>$('age').textContent=age($('birth').value)??'не указан';
 $('prizeFile').onchange=e=>{let f=e.target.files[0];if(!f)return;if(f.size>2500000){notify('Фото должно быть меньше 2,5 МБ');e.target.value='';return}let r=new FileReader();r.onload=()=>{s.goal.image=r.result;$('previewImg').src=r.result;$('preview').classList.remove('hidden');save()};r.readAsDataURL(f)};
